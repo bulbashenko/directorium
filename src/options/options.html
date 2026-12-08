@@ -10,7 +10,7 @@
     <main>
       <header>
         <h1>Directorium</h1>
-        <p class="sub">Exchange directory & contacts for Thunderbird — free.</p>
+        <p class="sub">Exchange directory, contacts & calendar for Thunderbird — free.</p>
       </header>
 
       <section>
@@ -75,8 +75,9 @@
 
         <h3 style="margin:18px 0 6px">Accounts</h3>
         <p style="color:var(--muted);font-size:13px">
-          Each signed-in mailbox becomes its own address book, named after its
-          organization. Sign in again with a different mailbox to add another.
+          Each signed-in mailbox becomes its own address book and its own
+          read-only calendar, named after its organization. Sign in again with a
+          different mailbox to add another.
           <b>Rename changes apply after restarting Thunderbird.</b>
         </p>
         <div id="accountList" class="account-list"></div>
@@ -135,6 +136,7 @@
         <button id="testBtn" type="button">Test connection</button>
         <button id="syncBtn" type="button">Sync full GAL</button>
         <button id="syncContactsBtn" type="button">Sync my contacts</button>
+        <button id="syncCalendarBtn" type="button">Sync my calendar</button>
         <span id="msg" class="msg"></span>
       </section>
 

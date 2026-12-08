@@ -1,10 +1,11 @@
 # Privacy Policy — Directorium for Exchange
 
-_Last updated: 2026-06-10_
+_Last updated: 2026-12-07_
 
 Directorium is a Thunderbird add-on that connects **directly** to your own
 Microsoft Exchange / Office 365 (or on-premise Exchange) server to provide the
-Global Address List (GAL) and your contacts. Your privacy model is simple:
+Global Address List (GAL), your contacts and your calendar. Your privacy model
+is simple:
 
 ## What Directorium does NOT do
 - It does **not** collect, transmit, or share any of your data with the
@@ -28,18 +29,23 @@ Exchange / Microsoft 365 server and Microsoft's sign-in endpoints:
 - **Directory / contact results** returned by your server are shown in
   Thunderbird and, for the contacts sync, saved into a local Thunderbird
   address book on your device.
+- **Calendar events** (in OWA web login mode) are read from your server and
+  cached in a local, read-only Thunderbird calendar on your device. Nothing is
+  written back to your server.
 
 ## Network connections
 Directorium communicates only with:
 - your Exchange / Microsoft 365 server (e.g. `outlook.office365.com`, or your
   organisation's server), and
 - Microsoft's sign-in endpoints (`login.microsoftonline.com`)
-for authentication and directory/contact lookups that you initiate.
+for authentication and directory, contact and calendar lookups.
 
 ## Permissions
 Each requested permission is used solely to deliver the features above
 (directory provider, reusing your session token, opening the sign-in tab,
-background token refresh, OAuth). Details are in the README and the source code.
+background token refresh, OAuth). The calendar uses a Thunderbird *Experiment*
+API (bundled, open source) because Thunderbird has no built-in calendar API for
+add-ons yet. Details are in the README and the source code.
 
 ## Source code
 Directorium is open source: <https://github.com/bulbashenko/directorium>
