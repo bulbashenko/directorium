@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Directorium for Exchange",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Free Exchange/Office 365 Global Address List (GAL), contacts and read-only calendar for Thunderbird — works even on locked tenants. A free alternative to Owl for the directory.",
   "author": "Directorium contributors",
   "browser_specific_settings": {
     "gecko": {
       "id": "directorium@bulbashenko.dev",
-      "strict_min_version": "128.0"
+      "strict_min_version": "128.0",
+      "strict_max_version": "161.*"
     }
   },
   "icons": {

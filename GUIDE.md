@@ -20,7 +20,7 @@ is handled natively by Thunderbird 145+, so Directorium doesn't do mail.)
 
 ## 1. Requirements
 
-- **Thunderbird 128 or newer.**
+- **Thunderbird 128 to 161.**
 - A **Microsoft Exchange / Office 365** account (work or university), or an
   on-premise Exchange server.
 
