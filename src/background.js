@@ -4,6 +4,7 @@ import { signInInteractive, getRedirectUrl } from "./auth/authcode.js";
 import { signInOwa, captureAuthHeader, tokenStatus, maybeRefresh } from "./owa/owaClient.js";
 import { contactToVCard } from "./contacts/vcard.js";
 import { syncPersonalContacts } from "./contacts/sync.js";
+import { reconcileCalendars, syncCalendars, syncCalendarById } from "./calendar/sync.js";
 import * as ews from "./ews/ewsClient.js";
 import * as owa from "./owa/owaClient.js";
 import {
@@ -133,7 +134,7 @@ messenger.webRequest.onSendHeaders.addListener(
     if (!auth) return;
     captureAuthHeader(auth, anchor)
       .then((res) => {
-        if (res?.isNew) reconcileProviders().catch(() => {});
+        if (res?.isNew) reconcileAll().catch(() => {});
       })
       .catch((e) => console.warn("[Directorium] capture failed:", e));
   },
@@ -158,6 +159,51 @@ messenger.alarms.onAlarm.addListener((alarm) => {
 });
 
 // ---------------------------------------------------------------------------
+// Calendar (read-only, OWA accounts) — via the bundled calendar experiment
+// ---------------------------------------------------------------------------
+// Each account has a read-only "Calendar — <org>" calendar. Thunderbird asks
+// for a refresh through provider.onSync (on its own timer, or when the user
+// clicks Synchronize); a periodic alarm also syncs, because an onSync that
+// arrives while the MV3 background is suspended has no listener to wake.
+
+const calendarApi = messenger.calendar;
+if (calendarApi) {
+  calendarApi.provider.onSync.addListener((calendar) =>
+    syncCalendarById(calendar).catch((e) => {
+      console.warn(`[Directorium] Calendar sync failed for "${calendar.name}":`, e);
+      throw e;
+    })
+  );
+} else {
+  console.warn("[Directorium] Calendar experiment not available; calendar sync disabled.");
+}
+
+messenger.alarms.create("calendarSync", { periodInMinutes: 15 });
+messenger.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "calendarSync" && calendarApi) {
+    syncCalendars(undefined, { scheduled: true }).catch((e) =>
+      console.warn("[Directorium] calendarSync failed:", e.message)
+    );
+  }
+});
+
+/** Reconcile calendars, but never let a calendar problem break the GAL books. */
+async function reconcileCalendarsSafe() {
+  if (!calendarApi) return;
+  try {
+    await reconcileCalendars();
+  } catch (e) {
+    console.warn("[Directorium] calendar reconcile failed:", e);
+  }
+}
+
+/** Reconcile everything that is derived from the account list. */
+async function reconcileAll() {
+  await reconcileProviders();
+  await reconcileCalendarsSafe();
+}
+
+// ---------------------------------------------------------------------------
 // One-time async startup: migrate the legacy single token, repair accounts from
 // older versions (duplicates, "Exchange GAL" names), reconcile providers against
 // storage, then do an initial refresh check.
@@ -166,7 +212,7 @@ messenger.alarms.onAlarm.addListener((alarm) => {
   try {
     await migrateLegacyToken();
     await normalizeAccounts();
-    await reconcileProviders();
+    await reconcileAll();
   } catch (e) {
     console.warn("[Directorium] startup reconcile failed:", e);
   }
@@ -211,8 +257,9 @@ async function handleMessage(msg) {
 
     case "startOwaSignIn": {
       const res = await signInOwa();
-      // A fresh sign-in may have created an account; make sure its book exists.
-      await reconcileProviders();
+      // A fresh sign-in may have created an account; make sure its book and
+      // calendar exist.
+      await reconcileAll();
       return res;
     }
 
@@ -224,13 +271,13 @@ async function handleMessage(msg) {
 
     case "renameAccount": {
       const account = await updateAccountLabel(msg.id, msg.label);
-      await reconcileProviders();
+      await reconcileAll();
       return { account };
     }
 
     case "removeAccount": {
       await removeAccount(msg.id);
-      await reconcileProviders();
+      await reconcileAll();
       return { ok: true };
     }
 
@@ -252,6 +299,10 @@ async function handleMessage(msg) {
 
     case "syncPersonalContacts":
       return syncPersonalContacts(msg.accountId);
+
+    case "syncCalendar":
+      if (!calendarApi) throw new Error("Calendar support is not available in this Thunderbird.");
+      return syncCalendars(msg.accountId);
 
     default:
       throw new Error(`Unknown message type: ${msg?.type}`);

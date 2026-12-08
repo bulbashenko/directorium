@@ -10,7 +10,7 @@ A free alternative to the paid **Owl for Exchange**, focused on the directory.
 · 📖 **New here? Read the [User Guide](GUIDE.md).**
 
 > *directorium* (Latin): a directory or guide — also the Church's liturgical
-> Ordo. Fitting for an address directory (and a future calendar).
+> Ordo. Fitting for an address directory and a calendar.
 
 ## Why it exists
 
@@ -29,6 +29,9 @@ device-code and third-party EWS OAuth apps (where most free tools fail).
   tenant) and each gets its **own named GAL** that coexist side by side.
 - **Personal contacts sync** — one-way copy of your Exchange Contacts folder
   into a normal, browsable Thunderbird address book ("Contacts — &lt;your org&gt;").
+- **Calendar (read-only)** — each account's Exchange calendar appears in
+  Thunderbird as "Calendar — &lt;your org&gt;" (30 days back, 180 ahead,
+  refreshed every 15 minutes). OWA web login mode.
 - **Three ways to connect:**
   - **OWA web login** *(recommended for Office 365, works like Owl)* — sign in
     to webmail once; Directorium reuses the first-party token your Outlook tab
@@ -78,7 +81,9 @@ webRequest captures the Bearer token from the page's own API calls
 Directorium calls Outlook's own people API (/owa/service.svc FindPeople)
         │
         ├──► GAL search   → addressBooks.provider results (vCard)
-        └──► Contacts sync → a real local address book
+        ├──► Contacts sync → a real local address book
+        └──► Calendar      → FindItem CalendarView → read-only calendar
+                             (bundled Thunderbird calendar Experiment API)
 ```
 
 The token is your own, used for your own directory access, and never leaves your
@@ -91,6 +96,8 @@ machine. See [src/owa/owaClient.js](src/owa/owaClient.js).
 | `src/ews/` | EWS SOAP backend (ResolveNames / FindPeople) for OAuth/Basic modes |
 | `src/auth/` | OAuth device-code and interactive (PKCE) flows |
 | `src/contacts/` | EWS/persona → vCard mapping, personal contacts sync |
+| `src/calendar/` | OWA CalendarView → iCalendar, read-only calendar sync |
+| `experiments/calendar/` | Thunderbird calendar Experiment API, vendored unchanged from [thunderbird/webext-experiments](https://github.com/thunderbird/webext-experiments/tree/main/calendar) |
 | `src/options/` | Settings + diagnostics UI |
 
 ## Roadmap
@@ -98,7 +105,8 @@ machine. See [src/owa/owaClient.js](src/owa/owaClient.js).
 - [x] GAL search
 - [x] Personal contacts sync (one-way)
 - [ ] Two-way contact sync (push local edits)
-- [ ] **Calendar** (via a Thunderbird Experiment API + calendar provider)
+- [x] **Calendar**, read-only (via a Thunderbird Experiment API + calendar provider)
+- [ ] Two-way calendar (create/edit events, answer invitations)
 
 > Mail is intentionally out of scope — Thunderbird 145+ does Exchange email
 > natively. A WebExtension can't provide a mail account anyway.

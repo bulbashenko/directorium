@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Directorium for Exchange",
-  "version": "0.3.1",
-  "description": "Free Exchange/Office 365 Global Address List (GAL) and contacts for Thunderbird — works even on locked tenants. A free alternative to Owl for the directory.",
+  "version": "0.4.0",
+  "description": "Free Exchange/Office 365 Global Address List (GAL), contacts and read-only calendar for Thunderbird — works even on locked tenants. A free alternative to Owl for the directory.",
   "author": "Directorium contributors",
   "browser_specific_settings": {
     "gecko": {
@@ -37,5 +37,78 @@
   "options_ui": {
     "page": "src/options/options.html",
     "open_in_tab": true
+  },
+  "calendar_provider": {
+    "name": "Directorium (Exchange, read-only)",
+    "capabilities": {
+      "mutable": false,
+      "events": true,
+      "tasks": false,
+      "timezones": {
+        "floating": false,
+        "UTC": true
+      },
+      "attachments": false,
+      "priority": false,
+      "alarms": {
+        "count": 0
+      },
+      "scheduling": "none",
+      "removeModes": [
+        "unsubscribe"
+      ],
+      "requiresNetwork": true,
+      "minimumRefreshInterval": 15
+    }
+  },
+  "experiment_apis": {
+    "calendar_calendars": {
+      "schema": "experiments/calendar/schema/calendar-calendars.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "script": "experiments/calendar/parent/ext-calendar-calendars.js",
+        "paths": [
+          [
+            "calendar",
+            "calendars"
+          ]
+        ]
+      }
+    },
+    "calendar_items": {
+      "schema": "experiments/calendar/schema/calendar-items.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "script": "experiments/calendar/parent/ext-calendar-items.js",
+        "paths": [
+          [
+            "calendar",
+            "items"
+          ]
+        ]
+      }
+    },
+    "calendar_provider": {
+      "schema": "experiments/calendar/schema/calendar-provider.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "script": "experiments/calendar/parent/ext-calendar-provider.js",
+        "paths": [
+          [
+            "calendar",
+            "provider"
+          ]
+        ],
+        "events": [
+          "startup"
+        ]
+      }
+    }
   }
 }

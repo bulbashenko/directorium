@@ -48,7 +48,7 @@ export async function captureAuthHeader(authValue, anchorMailbox) {
 }
 
 /** Epoch ms when the JWT access token expires, or null. */
-function parseExp(authValue) {
+export function parseExp(authValue) {
   try {
     const jwt = authValue.replace(/^Bearer\s+/i, "");
     const payload = JSON.parse(
@@ -235,8 +235,16 @@ function personaToContact(p) {
   return c;
 }
 
-/** Call OWA service.svc FindPeople with a specific account's Bearer token. */
-async function findPeople(account, query, { folderId = "directory", offset = 0, max = 100, allowRefresh = true } = {}) {
+/**
+ * POST one action to OWA service.svc with a specific account's Bearer token.
+ * On a 401 the token is silently refreshed once and the call retried.
+ * @param {object} account  OWA account (see lib/storage.js)
+ * @param {string} action   service.svc action, e.g. "FindPeople", "FindItem"
+ * @param {object} body     JSON request body
+ * @param {string} [what]   short description for debug logs
+ * @returns {Promise<{json: object, raw: string}>}
+ */
+export async function owaServiceCall(account, action, body, what = action, allowRefresh = true) {
   const tok = account.token;
   if (!tok?.auth) {
     throw new Error(
@@ -246,35 +254,37 @@ async function findPeople(account, query, { folderId = "directory", offset = 0, 
   const owaUrl = account.owaUrl || (await getConfig()).owaUrl;
   const anchor = tok.anchor || account.anchor || "";
 
-  const resp = await fetch(`${owaUrl}/owa/service.svc?action=FindPeople`, {
+  const resp = await fetch(`${owaUrl}/owa/service.svc?action=${encodeURIComponent(action)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       Accept: "application/json",
       Authorization: tok.auth,
-      Action: "FindPeople",
+      Action: action,
       "X-AnchorMailbox": anchor,
       "X-RoutingParameter-SessionKey": anchor,
       "X-Requested-With": "XMLHttpRequest",
     },
-    body: JSON.stringify(findPeopleBody(query, offset, max, folderId)),
+    body: JSON.stringify(body),
   });
 
   const text = await resp.text();
-  console.debug(`[Directorium] OWA FindPeople "${query}" [${account.label}] HTTP ${resp.status}:\n${text.slice(0, 1500)}`);
+  console.debug(`[Directorium] OWA ${what} [${account.label}] HTTP ${resp.status}:\n${text.slice(0, 1500)}`);
 
   if (resp.status === 401) {
     if (allowRefresh) {
       // Token went stale — try one silent refresh, then retry once.
       const r = await silentRefreshToken(account);
       if (r.refreshed) {
-        return findPeople(r.account, query, { folderId, offset, max, allowRefresh: false });
+        return owaServiceCall(r.account, action, body, what, false);
       }
     }
     throw new Error(`OWA token for "${account.label}" expired and silent refresh failed — Sign in (OWA) again.`);
   }
   if (!resp.ok) {
-    throw new Error(`OWA HTTP ${resp.status}: ${text.slice(0, 300)}`);
+    const err = new Error(`OWA HTTP ${resp.status}: ${text.slice(0, 300)}`);
+    err.status = resp.status;
+    throw err;
   }
   let json;
   try {
@@ -283,6 +293,16 @@ async function findPeople(account, query, { folderId = "directory", offset = 0, 
     throw new Error("OWA returned non-JSON (session/endpoint issue).");
   }
   return { json, raw: text };
+}
+
+/** Call OWA service.svc FindPeople with a specific account's Bearer token. */
+function findPeople(account, query, { folderId = "directory", offset = 0, max = 100 } = {}) {
+  return owaServiceCall(
+    account,
+    "FindPeople",
+    findPeopleBody(query, offset, max, folderId),
+    `FindPeople "${query}"`
+  );
 }
 
 export async function searchGal(query, account) {

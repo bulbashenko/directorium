@@ -108,6 +108,11 @@ async function renderAccounts() {
     sync.textContent = "Sync contacts";
     sync.addEventListener("click", () => syncContacts(acct.id));
 
+    const syncCal = document.createElement("button");
+    syncCal.type = "button";
+    syncCal.textContent = "Sync calendar";
+    syncCal.addEventListener("click", () => syncCalendar(acct.id));
+
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Remove";
@@ -126,7 +131,7 @@ async function renderAccounts() {
     top.append(name, rename);
     const actions = document.createElement("div");
     actions.className = "row";
-    actions.append(sync, remove);
+    actions.append(sync, syncCal, remove);
 
     row.append(top, status, actions);
     box.appendChild(row);
@@ -314,6 +319,21 @@ async function syncContacts(accountId) {
   }
 }
 
+async function syncCalendar(accountId) {
+  setMsg("Syncing your calendar…");
+  try {
+    const resp = await messenger.runtime.sendMessage({ type: "syncCalendar", accountId });
+    if (!resp.ok) throw new Error(resp.error);
+    const results = resp.result.results || [];
+    if (!results.length) throw new Error("No signed-in account to sync — sign in (OWA) first.");
+    setMsg("✓ " + results
+      .map((r) => `${r.count} events in "${r.calendarName}"`)
+      .join("; ") + ".", "ok");
+  } catch (err) {
+    setMsg(`Calendar sync failed: ${err.message}`, "err");
+  }
+}
+
 async function test() {
   setMsg("Testing…");
   try {
@@ -396,6 +416,7 @@ $("owaInspectBtn").addEventListener("click", owaInspect);
 $("testBtn").addEventListener("click", test);
 $("syncBtn").addEventListener("click", syncFull);
 $("syncContactsBtn").addEventListener("click", () => syncContacts());
+$("syncCalendarBtn").addEventListener("click", () => syncCalendar());
 $("diagBtn").addEventListener("click", diagSearch);
 
 $("ewsUrl").placeholder = DEFAULT_CONFIG.ewsUrl;

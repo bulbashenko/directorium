@@ -97,6 +97,17 @@ Use **Office 365 — EWS device code** for tenants that allow it, or
 - A new address book **Contacts — &lt;your org&gt;** is created/updated with that
   account's Exchange Contacts folder. Re-run it any time to refresh.
 
+### See your Exchange calendar *(OWA web login mode)*
+- Each signed-in account gets a **read-only** calendar named
+  **Calendar — &lt;your org&gt;** in Thunderbird's Calendar tab. It appears
+  automatically after sign-in.
+- It covers **30 days back to 180 days ahead** and refreshes every 15 minutes.
+  To refresh now: Options → **Sync calendar** (next to the account), the
+  **Sync my calendar** button, or the calendar's **Synchronize** in Thunderbird.
+- It's **one-way**: you can't create or edit events in it. Create, edit and
+  answer meetings in Outlook on the web; they show up in Thunderbird at the
+  next sync. Recurring meetings appear as their individual occurrences.
+
 ---
 
 ## 5. Keeping it working
@@ -117,6 +128,8 @@ Use **Office 365 — EWS device code** for tenants that allow it, or
 | **"No OWA token yet"** | Click **Add account (sign in)** and leave the Outlook tab open; then **Refresh status**. |
 | **Search returns an "expired" error** | Click **Add account (sign in)** again with that mailbox. |
 | **Renamed book still shows the old name** | Restart Thunderbird — address-book name changes apply on restart. |
+| **No "Calendar — &lt;org&gt;" calendar** | Make sure the account type is **OWA web login** and the account has a token (**Refresh status**), then click **Sync calendar**. |
+| **Validator error: "privileged manifest fields" / experiment_apis** | Expected — the calendar uses a Thunderbird *Experiment* API that the Firefox validator doesn't know. |
 | **Error 53003 on device-code sign-in** | Your tenant blocks device code — use **OWA web login** instead. |
 | **"Need admin approval" on your own app** | Your tenant blocks third-party apps — use **OWA web login** instead. |
 | **Validator warning: "Invalid permission addressBooks"** | Harmless — it's a Firefox-validator quirk; Thunderbird needs and supports this permission. |
@@ -144,12 +157,14 @@ normal webmail login is a trusted first-party flow that those policies allow, so
 this is the only reliable way to reach the directory without an administrator.
 
 **Is this like Owl for Exchange?**
-For the address book / GAL and contacts — yes, and free. Owl also does mail and
-calendar via deep Thunderbird integration; Directorium focuses on the directory.
+For the address book / GAL, contacts and viewing your calendar — yes, and
+free. Owl also does mail and two-way calendar; Directorium focuses on the
+directory and a read-only calendar.
 
 **What about email?**
 Use Thunderbird's built-in Exchange support (Thunderbird 145+) to add your
 mailbox. Add-ons can't provide mail accounts.
 
 **Calendar?**
-On the roadmap.
+Yes, read-only, in OWA web login mode (see *See your Exchange calendar*).
+Creating and editing events from Thunderbird is on the roadmap.
