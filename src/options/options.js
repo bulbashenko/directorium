@@ -1,5 +1,6 @@
 import { getConfig, setConfig, DEFAULT_CONFIG } from "../lib/storage.js";
 import { discoverEwsUrl } from "../autodiscover/autodiscover.js";
+import { httpsUrl, httpsOrigin } from "../lib/url.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -153,13 +154,45 @@ async function load() {
   applyAuthModeVisibility();
 }
 
+// Server addresses that receive credentials or tokens: stored as https only.
+// http:// is upgraded (and shown upgraded in the form); other schemes are refused.
+const httpsFields = {
+  ewsUrl: (v) => httpsUrl(v, "EWS URL"),
+  owaUrl: (v) => httpsOrigin(v, "OWA URL"),
+};
+
+/** Save the form. Throws (without saving) if a server URL is not usable over https. */
 async function save() {
   const patch = {};
   for (const id of fields) {
     if ($(id)) patch[id] = $(id).value.trim();
   }
+  let upgraded = false;
+  for (const [id, toHttps] of Object.entries(httpsFields)) {
+    if (!patch[id]) {
+      patch[id] = DEFAULT_CONFIG[id];
+      continue;
+    }
+    upgraded ||= /^http:\/\//i.test(patch[id]);
+    patch[id] = toHttps(patch[id]);
+  }
+  for (const id of Object.keys(httpsFields)) {
+    if ($(id)) $(id).value = patch[id];
+  }
   await setConfig(patch);
-  setMsg("Saved. (Address-book name changes apply after restarting Thunderbird.)", "ok");
+  setMsg(
+    (upgraded ? "Saved — http:// was changed to https://, the only scheme Directorium uses. " : "Saved. ") +
+      "(Address-book name changes apply after restarting Thunderbird.)",
+    "ok"
+  );
+}
+
+async function saveClicked() {
+  try {
+    await save();
+  } catch (err) {
+    setMsg(`Not saved: ${err.message}`, "err");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -409,7 +442,7 @@ function formatXml(xml) {
 
 $("authMode").addEventListener("change", applyAuthModeVisibility);
 $("discoverBtn").addEventListener("click", autoDiscover);
-$("saveBtn").addEventListener("click", save);
+$("saveBtn").addEventListener("click", saveClicked);
 $("signInBtn").addEventListener("click", signIn);
 $("owaSignInBtn").addEventListener("click", owaSignIn);
 $("owaInspectBtn").addEventListener("click", owaInspect);

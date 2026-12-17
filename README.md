@@ -49,7 +49,7 @@ device-code and third-party EWS OAuth apps (where most free tools fail).
 — in Thunderbird, **Tools → Add-ons and Themes**, search for *Directorium*, or
 open that page and click **Add to Thunderbird**. It updates automatically.
 
-Requires Thunderbird 128 to 161.
+Requires Thunderbird 128 to 164.
 
 ### From source (development)
 

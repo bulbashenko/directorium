@@ -18,6 +18,7 @@
 // lives in lib/storage.js; this module operates on a given account.
 
 import { getConfig, getAccounts, upsertOwaAccount } from "../lib/storage.js";
+import { httpsOrigin } from "../lib/url.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,6 +61,11 @@ export function parseExp(authValue) {
   }
 }
 
+/** The https:// OWA origin of an account (or of the settings), never http://. */
+async function owaOriginFor(account) {
+  return httpsOrigin(account?.owaUrl || (await getConfig()).owaUrl, "OWA URL");
+}
+
 /** Re-read an account from storage by id (to pick up a refreshed token). */
 async function reloadAccount(id) {
   return (await getAccounts()).find((a) => a.id === id) || null;
@@ -79,7 +85,7 @@ async function reloadAccount(id) {
  */
 export async function silentRefreshToken(account) {
   const before = account.token?.ts || 0;
-  const owaUrl = account.owaUrl || (await getConfig()).owaUrl;
+  const owaUrl = await owaOriginFor(account);
   const tab = await browser.tabs.create({ url: `${owaUrl}/mail/`, active: false });
   const tabId = tab.id;
   const deadline = Date.now() + 45_000;
@@ -125,7 +131,8 @@ export async function signInOwa() {
     (await getAccounts()).map((a) => [a.id, a.token?.ts || 0])
   );
 
-  const tab = await browser.tabs.create({ url: `${cfg.owaUrl}/mail/`, active: true });
+  const owaUrl = httpsOrigin(cfg.owaUrl, "OWA URL");
+  const tab = await browser.tabs.create({ url: `${owaUrl}/mail/`, active: true });
   const tabId = tab.id;
   const deadline = Date.now() + 300_000;
 
@@ -251,7 +258,8 @@ export async function owaServiceCall(account, action, body, what = action, allow
       `No token for "${account.label}" yet. Sign in (OWA) and keep the Outlook tab open, then retry.`
     );
   }
-  const owaUrl = account.owaUrl || (await getConfig()).owaUrl;
+  // The Bearer token goes in the Authorization header: https only.
+  const owaUrl = await owaOriginFor(account);
   const anchor = tok.anchor || account.anchor || "";
 
   const resp = await fetch(`${owaUrl}/owa/service.svc?action=${encodeURIComponent(action)}`, {
