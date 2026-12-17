@@ -1,6 +1,7 @@
 // High-level EWS client: applies auth, posts SOAP, returns parsed contacts.
 
 import { getConfig } from "../lib/storage.js";
+import { httpsUrl } from "../lib/url.js";
 import { getAccessToken } from "../auth/oauth.js";
 import {
   resolveNamesRequest,
@@ -30,7 +31,9 @@ async function authHeader(cfg) {
  */
 async function post(soapBody, soapAction) {
   const cfg = await getConfig();
-  const resp = await fetch(cfg.ewsUrl, {
+  // Credentials go in the Authorization header: never send them over plain http.
+  const ewsUrl = httpsUrl(cfg.ewsUrl, "EWS URL");
+  const resp = await fetch(ewsUrl, {
     method: "POST",
     headers: {
       "Content-Type": "text/xml; charset=utf-8",

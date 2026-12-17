@@ -20,7 +20,7 @@ is handled natively by Thunderbird 145+, so Directorium doesn't do mail.)
 
 ## 1. Requirements
 
-- **Thunderbird 128 to 161.**
+- **Thunderbird 128 to 164.**
 - A **Microsoft Exchange / Office 365** account (work or university), or an
   on-premise Exchange server.
 
@@ -73,7 +73,9 @@ That's it. Directorium now uses the same secure session your browser does.
 ### Set up — On-premise Exchange
 1. **Account type** → **On-premise Exchange**.
 2. Enter your email and click **Auto-detect** (or set the **EWS URL** manually,
-   e.g. `https://mail.yourcompany.com/EWS/Exchange.asmx`).
+   e.g. `https://mail.yourcompany.com/EWS/Exchange.asmx`). The server must
+   support HTTPS: an `http://` address is changed to `https://` on save, since
+   your password and the directory are never sent unencrypted.
 3. Enter your username (`DOMAIN\user` or your email) and password.
 
 ### Set up — EWS over OAuth (lenient tenants / your own Azure app)

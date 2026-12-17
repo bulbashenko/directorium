@@ -8,6 +8,8 @@
 //   4. Autodiscover v1 (SOAP/XML) at autodiscover.{domain} — Exchange 2010/2007
 //      fallback; returns EwsUrl without requiring authentication.
 
+import { httpsUrl } from "../lib/url.js";
+
 const TIMEOUT_MS = 6000;
 
 /**
@@ -24,28 +26,28 @@ export async function discoverEwsUrl(email) {
   try {
     const url = `https://outlook.office365.com/autodiscover/autodiscover.json?Email=${encodeURIComponent(email)}&Protocol=EWS`;
     const ews = await fetchJsonV2(url);
-    if (ews) return { ewsUrl: ews, method: "autodiscover-v2-o365" };
+    if (ews) return { ewsUrl: httpsUrl(ews, "Discovered EWS URL"), method: "autodiscover-v2-o365" };
   } catch (_) {/* try next */}
 
   // 2. Autodiscover v2 at the standard subdomain.
   try {
     const url = `https://autodiscover.${domain}/autodiscover/autodiscover.json?Email=${encodeURIComponent(email)}&Protocol=EWS`;
     const ews = await fetchJsonV2(url);
-    if (ews) return { ewsUrl: ews, method: "autodiscover-v2-subdomain" };
+    if (ews) return { ewsUrl: httpsUrl(ews, "Discovered EWS URL"), method: "autodiscover-v2-subdomain" };
   } catch (_) {/* try next */}
 
   // 3. Autodiscover v2 at the apex domain.
   try {
     const url = `https://${domain}/autodiscover/autodiscover.json?Email=${encodeURIComponent(email)}&Protocol=EWS`;
     const ews = await fetchJsonV2(url);
-    if (ews) return { ewsUrl: ews, method: "autodiscover-v2-apex" };
+    if (ews) return { ewsUrl: httpsUrl(ews, "Discovered EWS URL"), method: "autodiscover-v2-apex" };
   } catch (_) {/* try next */}
 
   // 4. Autodiscover v1 SOAP — unauthenticated POST returns the EwsUrl in XML.
   try {
     const url = `https://autodiscover.${domain}/autodiscover/autodiscover.xml`;
     const ews = await fetchSoapV1(url, email);
-    if (ews) return { ewsUrl: ews, method: "autodiscover-v1" };
+    if (ews) return { ewsUrl: httpsUrl(ews, "Discovered EWS URL"), method: "autodiscover-v1" };
   } catch (_) {/* try next */}
 
   throw new Error(
