@@ -70,7 +70,7 @@
   - warnings (`summary.warning: 2`, `error: 0`) render `✅ … no errors (2 warnings)`.
 
 - [ ] **Step 2: Run and see them fail**
-  Run: `node --test scripts/ci/` — Expected: FAIL (module not found).
+  Run: `npm test` — Expected: FAIL (module not found).
 
 - [ ] **Step 3: Implement `scripts/ci/ci.mjs`**
   - Version: base must match `/^\d+(\.\d+){0,3}$/`; run must match `/^[1-9]\d{0,8}$/`.
@@ -90,7 +90,7 @@
   - CLI dispatch on `process.argv[2]` guarded by `import.meta.url === pathToFileURL(process.argv[1]).href`; unknown command → stderr usage, exit 2.
 
 - [ ] **Step 4: Tests pass**
-  Run: `node --test scripts/ci/` — Expected: all pass.
+  Run: `npm test` — Expected: all pass.
 
 - [ ] **Step 5: package.json**
   - `"test": "node --test scripts/ci/"`

@@ -7,7 +7,7 @@
     "lint": "web-ext lint --source-dir=. --self-hosted",
     "run": "web-ext run --target=thunderbird --source-dir=.",
     "pack": "web-ext build --source-dir=. --artifacts-dir=dist --overwrite-dest --ignore-files package.json package-lock.json docs \"docs/**\" scripts \"scripts/**\"",
-    "test": "node --test scripts/ci/"
+    "test": "node --test \"scripts/ci/*.test.mjs\""
   },
   "devDependencies": {
     "@thunderbirdops/webext-linter": "2.8.4",
