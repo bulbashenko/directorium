@@ -1,0 +1,156 @@
+# Lint every push/PR with Thunderbird's webext-linter; publish a rolling
+# pre-release per branch for test/**, beta/**, "[prerelease]" commits and
+# manual runs. Design: docs/superpowers/specs/2026-12-23-ci-prerelease-design.md
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  delete:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A delete event always runs on the default branch; key it by the deleted ref.
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'delete' && github.event.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Own-repo PRs are already covered by the push run; lint PRs from forks.
+    if: >-
+      github.event_name != 'delete' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      lint_exit: ${{ steps.lint.outputs.lint_exit }}
+      version: ${{ steps.version.outputs.version }}
+      slug: ${{ steps.slug.outputs.slug }}
+      branch: ${{ steps.slug.outputs.branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version=$(node scripts/ci/ci.mjs version "$RUN_NUMBER")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - id: slug
+        run: |
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          slug=$(node scripts/ci/ci.mjs slug "$branch")
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+      - run: npm run pack -- --filename=directorium.xpi
+      - id: lint
+        name: Thunderbird webext-linter
+        run: |
+          set +e
+          npx --no-install webext-linter dist/directorium.xpi --report-format json > dist/lint-report.json
+          code=$?
+          set -e
+          echo "linter exit code: $code"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+            echo "::error::webext-linter failed to run (exit $code)"
+            cat dist/lint-report.json || true
+            exit 1
+          fi
+          jq -c .summary dist/lint-report.json
+          echo "lint_exit=$code" >> "$GITHUB_OUTPUT"
+      - name: Release notes
+        env:
+          LINT_EXIT: ${{ steps.lint.outputs.lint_exit }}
+          BRANCH: ${{ steps.slug.outputs.branch }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/ci/ci.mjs notes dist/lint-report.json "$LINT_EXIT" "$BRANCH" "$GITHUB_SHA" "$VERSION" "$RUN_URL" > dist/notes.md
+          cat dist/notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build
+          path: |
+            dist/directorium.xpi
+            dist/lint-report.json
+            dist/notes.md
+          if-no-files-found: error
+
+  lint:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: dist
+      - name: Fail on linter errors
+        env:
+          LINT_EXIT: ${{ needs.build.outputs.lint_exit }}
+        run: |
+          if [ "$LINT_EXIT" = "1" ]; then
+            jq -r '.findings[] | select(.severity == "error")
+              | "::error file=\(.file)\(if .loc.line then ",line=\(.loc.line)" else "" end)::\(.ruleId): \(.hint // .message)"' dist/lint-report.json
+            exit 1
+          fi
+          echo "No linter errors."
+
+  prerelease:
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       (startsWith(github.ref, 'refs/heads/test/') ||
+        startsWith(github.ref, 'refs/heads/beta/') ||
+        contains(github.event.head_commit.message, '[prerelease]')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: dist
+      - name: Publish rolling pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SLUG: ${{ needs.build.outputs.slug }}
+          BRANCH: ${{ needs.build.outputs.branch }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="pre-$SLUG"
+          gh release delete "$tag" --cleanup-tag --yes || true
+          # A tag left without its release would make "create" ignore --target.
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$tag" 2>/dev/null || true
+          gh release create "$tag" dist/directorium.xpi dist/lint-report.json \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Test build: $BRANCH ($VERSION)" --notes-file dist/notes.md
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/directorium.xpi"
+          echo "Pre-release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct link: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Delete the branch's pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ github.event.ref }}
+        run: |
+          slug=$(node scripts/ci/ci.mjs slug "$REF")
+          gh release delete "pre-$slug" --cleanup-tag --yes || true
