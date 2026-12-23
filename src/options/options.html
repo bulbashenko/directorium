@@ -67,10 +67,8 @@
         <p style="color:var(--muted);font-size:13px">
           Click below to open Microsoft webmail in a tab and sign in normally (same
           first-party login your browser uses — passes Conditional Access, no admin,
-          no app). The tab closes by itself when you're signed in;
-          after that Directorium renews its access out of sight, and opens a tab
-          again only when Microsoft asks you to sign in. To add another mailbox
-          while already signed in, switch accounts in the tab that opens.
+          no app). <b>Leave that Outlook tab open</b>: Directorium reuses the token it
+          refreshes to query the GAL. No admin approval, no app registration.
         </p>
         <button id="owaSignInBtn" type="button" class="primary">Add account (sign in)</button>
         <button id="owaInspectBtn" type="button">Refresh status</button>
@@ -83,17 +81,6 @@
           <b>Rename changes apply after restarting Thunderbird.</b>
         </p>
         <div id="accountList" class="account-list"></div>
-
-        <h3 style="margin:18px 0 6px">Sending mail</h3>
-        <p style="color:var(--muted);font-size:13px">
-          Send through Exchange instead of SMTP — for organizations where SMTP is
-          disabled. Choose which Thunderbird identities use it; write and send
-          as usual. The copy in Sent is saved by Exchange. Sending needs extra
-          permissions, requested only when you enable it.
-        </p>
-        <button id="enableSendBtn" type="button" class="hidden">Enable sending…</button>
-        <div id="sendRoutes"></div>
-        <button id="sendOutboxBtn" type="button" class="hidden">Send messages waiting in Outbox</button>
         <pre id="owaCookieDump" class="hidden" style="margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:11px;white-space:pre-wrap;word-break:break-all;"></pre>
       </section>
 

@@ -45,7 +45,6 @@ export const DEFAULT_CONFIG = {
 const CONFIG_KEY = "config";
 const TOKEN_KEY = "tokens";
 const ACCOUNTS_KEY = "accounts";
-const SEND_ROUTES_KEY = "sendRoutes";
 // Synchronously-readable mirror of the book list. The MV3 background is a
 // background *page* (not a service worker), so localStorage is available and is
 // shared across all extension pages (background + options) on the same origin.
@@ -362,29 +361,5 @@ export async function updateAccountLabel(id, label) {
 export async function removeAccount(id) {
   const accounts = (await getAccounts()).filter((a) => a.id !== id);
   await writeAccounts(accounts);
-  const routes = await getSendRoutes();
-  await writeSendRoutes(Object.entries(routes).filter(([, accountId]) => accountId !== id));
   return accounts;
-}
-
-// ---------------------------------------------------------------------------
-// Sending mail: which Thunderbird identities send through which OWA account
-// ---------------------------------------------------------------------------
-
-/** @returns {Promise<Record<string,string>>} identity id → OWA account id */
-export async function getSendRoutes() {
-  const stored = await messenger.storage.local.get(SEND_ROUTES_KEY);
-  return stored[SEND_ROUTES_KEY] || {};
-}
-
-async function writeSendRoutes(entries) {
-  await messenger.storage.local.set({ [SEND_ROUTES_KEY]: Object.fromEntries(entries) });
-}
-
-/** Send an identity's mail through an account, or (null) normally again. */
-export async function setSendRoute(identityId, accountId) {
-  const routes = await getSendRoutes();
-  if (accountId) routes[identityId] = accountId;
-  else delete routes[identityId];
-  await writeSendRoutes(Object.entries(routes));
 }
