@@ -38,7 +38,8 @@ device-code and third-party EWS OAuth apps (where most free tools fail).
     already uses. **No admin approval, no app registration**, and it passes the
     Conditional Access policies that block other tools.
   - **EWS + OAuth** (device code or your own Azure app) — for lenient tenants.
-  - **Basic auth** — for on-premise Exchange.
+  - **Basic auth** — for on-premise Exchange. *NTLM (Windows domain login) is
+    available as an experimental mode.*
 - **Background token auto-refresh** — once signed in (OWA mode), the token is
   refreshed silently; you rarely need to sign in again.
 
@@ -98,6 +99,7 @@ machine. See [src/owa/owaClient.js](src/owa/owaClient.js).
 | `src/contacts/` | EWS/persona → vCard mapping, personal contacts sync |
 | `src/calendar/` | OWA CalendarView → iCalendar, read-only calendar sync |
 | `experiments/calendar/` | Thunderbird calendar Experiment API, vendored unchanged from [thunderbird/webext-experiments](https://github.com/thunderbird/webext-experiments/tree/main/calendar) |
+| `experiments/ntlm/` | Hands an NTLM domain login to Thunderbird's network stack (experimental) |
 | `src/options/` | Settings + diagnostics UI |
 
 ## Roadmap

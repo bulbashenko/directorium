@@ -28,7 +28,7 @@ function applyAuthModeVisibility() {
   const mode = $("authMode").value;
   const isEwsOauth = mode === "oauth" || mode === "oauth-interactive";
   const isOwa = mode === "owa";
-  const isBasic = mode === "basic";
+  const isBasic = mode === "basic" || mode === "ntlm";
   const needsOwnApp = mode === "oauth-interactive";
 
   $("oauthSection").classList.toggle("hidden", !isEwsOauth);
@@ -187,8 +187,21 @@ async function save() {
   );
 }
 
+/**
+ * NTLM needs access to the Exchange server's address. Must be called first in a
+ * click handler: the permission prompt is only allowed directly from a click.
+ */
+async function requestNtlmHost() {
+  if ($("authMode").value !== "ntlm") return;
+  const { hostname } = new URL(httpsUrl($("ewsUrl").value, "EWS URL"));
+  if (!(await messenger.permissions.request({ origins: [`https://${hostname}/*`] }))) {
+    throw new Error(`access to ${hostname} was declined.`);
+  }
+}
+
 async function saveClicked() {
   try {
+    await requestNtlmHost();
     await save();
   } catch (err) {
     setMsg(`Not saved: ${err.message}`, "err");
@@ -232,7 +245,7 @@ async function autoDiscover() {
     if (method === "autodiscover-v2-o365" || ewsUrl.includes("office365.com")) {
       $("authMode").value = "oauth";
     } else {
-      $("authMode").value = "basic";
+      if ($("authMode").value !== "ntlm") $("authMode").value = "basic";
       // Pre-fill username with the full email (works for UPN-style logins).
       if (!$("username").value) $("username").value = email;
     }
@@ -370,6 +383,7 @@ async function syncCalendar(accountId) {
 async function test() {
   setMsg("Testing…");
   try {
+    await requestNtlmHost();
     await save();
     const resp = await messenger.runtime.sendMessage({ type: "testConnection" });
     if (!resp.ok) throw new Error(resp.error);

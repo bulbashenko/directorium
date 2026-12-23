@@ -78,6 +78,16 @@ That's it. Directorium now uses the same secure session your browser does.
    your password and the directory are never sent unencrypted.
 3. Enter your username (`DOMAIN\user` or your email) and password.
 
+#### NTLM (experimental)
+If your server doesn't accept Basic authentication, choose **On-premise
+Exchange — NTLM, Windows domain login (experimental)** instead. Enter the
+username as `DOMAIN\user` or `user@domain`, click **Save**, allow access to the
+server's address, then **Test connection**.
+
+This mode is new and hasn't been tried on a real Exchange server yet. A server
+that *requires* Extended Protection (the default since Exchange 2019 CU14) may
+reject the login. Kerberos is not supported.
+
 ### Set up — EWS over OAuth (lenient tenants / your own Azure app)
 Use **Office 365 — EWS device code** for tenants that allow it, or
 **EWS interactive, your own app** if you registered an Azure application.

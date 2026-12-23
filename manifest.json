@@ -20,6 +20,7 @@
     "storage",
     "identity",
     "webRequest",
+    "webRequestAuthProvider",
     "alarms"
   ],
   "host_permissions": [
@@ -63,6 +64,14 @@
     }
   },
   "experiment_apis": {
+    "ntlm": {
+      "schema": "experiments/ntlm/schema.json",
+      "parent": {
+        "scopes": ["addon_parent"],
+        "script": "experiments/ntlm/parent.js",
+        "paths": [["ntlm"]]
+      }
+    },
     "calendar_calendars": {
       "schema": "experiments/calendar/schema/calendar-calendars.json",
       "parent": {

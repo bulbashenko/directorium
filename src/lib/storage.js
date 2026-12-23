@@ -2,13 +2,13 @@
 // Settings live in storage.local so they survive restarts but never sync to
 // any Mozilla account (tokens must stay on-device).
 
-/** @typedef {"owa" | "oauth" | "oauth-interactive" | "basic"} AuthMode */
+/** @typedef {"owa" | "oauth" | "oauth-interactive" | "basic" | "ntlm"} AuthMode */
 
 export const DEFAULT_CONFIG = {
   // "owa" = sign in through Outlook on the web and reuse its first-party token —
   // works on locked-down Office 365 tenants without admin approval.
   // "oauth-interactive" needs your own Azure app; "oauth" (device code) works on
-  // lenient tenants; "basic" is for on-premise Exchange.
+  // lenient tenants; "basic" and "ntlm" (experimental) are for on-premise Exchange.
   authMode: /** @type {AuthMode} */ ("owa"),
 
   // EWS endpoint. For Office 365 this is always the same host.

@@ -3,6 +3,7 @@
 import { getConfig } from "../lib/storage.js";
 import { httpsUrl } from "../lib/url.js";
 import { getAccessToken } from "../auth/oauth.js";
+import { ntlmFetch } from "./ntlm.js";
 import {
   resolveNamesRequest,
   findPeopleRequest,
@@ -33,15 +34,18 @@ async function post(soapBody, soapAction) {
   const cfg = await getConfig();
   // Credentials go in the Authorization header: never send them over plain http.
   const ewsUrl = httpsUrl(cfg.ewsUrl, "EWS URL");
-  const resp = await fetch(ewsUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "text/xml; charset=utf-8",
-      Authorization: await authHeader(cfg),
-      SOAPAction: `"http://schemas.microsoft.com/exchange/services/2006/messages/${soapAction}"`,
-    },
-    body: soapBody,
-  });
+  const headers = {
+    "Content-Type": "text/xml; charset=utf-8",
+    SOAPAction: `"http://schemas.microsoft.com/exchange/services/2006/messages/${soapAction}"`,
+  };
+  const request = { method: "POST", headers, body: soapBody };
+  let resp;
+  if (cfg.authMode === "ntlm") {
+    resp = await ntlmFetch(ewsUrl, request, cfg);
+  } else {
+    headers.Authorization = await authHeader(cfg);
+    resp = await fetch(ewsUrl, request);
+  }
 
   const xmlText = await resp.text();
   console.debug(`[Directorium] EWS ${soapAction} HTTP ${resp.status}:\n${xmlText.slice(0, 2000)}`);

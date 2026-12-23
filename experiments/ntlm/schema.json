@@ -1,0 +1,20 @@
+[
+  {
+    "namespace": "ntlm",
+    "description": "Gives Thunderbird's network stack an NTLM login to use for one server.",
+    "functions": [
+      {
+        "name": "setLogin",
+        "type": "function",
+        "async": true,
+        "description": "Kept in memory only, until Thunderbird exits.",
+        "parameters": [
+          { "name": "url", "type": "string", "pattern": "^https://" },
+          { "name": "domain", "type": "string" },
+          { "name": "username", "type": "string" },
+          { "name": "password", "type": "string" }
+        ]
+      }
+    ]
+  }
+]
