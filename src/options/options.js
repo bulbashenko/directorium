@@ -1,4 +1,11 @@
-import { getConfig, setConfig, DEFAULT_CONFIG } from "../lib/storage.js";
+import {
+  getConfig,
+  setConfig,
+  getAccounts,
+  getSendRoutes,
+  setSendRoute,
+  DEFAULT_CONFIG,
+} from "../lib/storage.js";
 import { discoverEwsUrl } from "../autodiscover/autodiscover.js";
 import { httpsUrl, httpsOrigin } from "../lib/url.js";
 
@@ -51,6 +58,7 @@ function fmtTimeLeft(s) {
 }
 
 async function renderAccounts() {
+  renderSendRoutes().catch((err) => console.warn("[Directorium] send routes:", err));
   const box = $("accountList");
   if (!box) return;
   let accounts = [];
@@ -136,6 +144,87 @@ async function renderAccounts() {
 
     row.append(top, status, actions);
     box.appendChild(row);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sending mail: one row per Thunderbird identity
+// ---------------------------------------------------------------------------
+const SEND_PERMISSIONS = {
+  permissions: messenger.runtime
+    .getManifest()
+    .optional_permissions.filter((p) => !p.includes("://")),
+};
+
+async function renderSendRoutes() {
+  const enabled = await messenger.permissions.contains(SEND_PERMISSIONS);
+  $("enableSendBtn").classList.toggle("hidden", enabled);
+  $("sendOutboxBtn").classList.toggle("hidden", !enabled);
+  const rows = [];
+  if (enabled) {
+    const accounts = await getAccounts();
+    const routes = await getSendRoutes();
+    for (const identity of await messenger.identities.list()) {
+      const row = document.createElement("label");
+      row.className = "send-route";
+      const name = document.createElement("span");
+      name.textContent = identity.email;
+      const select = document.createElement("select");
+      select.add(new Option("Normal (SMTP)", ""));
+      for (const a of accounts) {
+        select.add(new Option(`Exchange — ${a.email || a.label}`, a.id));
+      }
+      select.value = routes[identity.id] || "";
+      select.addEventListener("change", async () => {
+        await setSendRoute(identity.id, select.value || null);
+        setMsg(
+          select.value
+            ? `${identity.email} now sends through Exchange.`
+            : `${identity.email} now sends normally (SMTP).`,
+          "ok"
+        );
+      });
+      row.append(name, select);
+      rows.push(row);
+    }
+    if (!rows.length) {
+      rows.push("Add a mail account to Thunderbird first: messages are written from its identity.");
+    }
+  }
+  $("sendRoutes").replaceChildren(...rows);
+}
+
+async function enableSending() {
+  try {
+    // Must come first: the prompt is only allowed directly from a click.
+    if (!(await messenger.permissions.request(SEND_PERMISSIONS))) {
+      setMsg("Sending was not enabled: the permissions were declined.", "err");
+      return;
+    }
+    // Thunderbird wires up message access only while an add-on starts, so the
+    // new permissions work fully only after a restart of the add-on.
+    setMsg("Enabled. Reopening the settings…", "ok");
+    const tab = await messenger.tabs.getCurrent();
+    // Not awaited: this page is closed before a reply could arrive.
+    messenger.runtime.sendMessage({ type: "restartForPermissions", tabId: tab?.id }).catch(() => {});
+  } catch (err) {
+    setMsg(`Could not enable sending: ${err.message}`, "err");
+  }
+}
+
+async function sendOutbox() {
+  $("sendOutboxBtn").disabled = true;
+  setMsg("Sending…");
+  try {
+    const resp = await messenger.runtime.sendMessage({ type: "sendOutbox" });
+    if (!resp.ok) throw new Error(resp.error);
+    const { sent, failed } = resp.result;
+    if (failed.length) throw new Error(failed.join("; "));
+    setMsg(sent ? `✓ Sent ${sent} message(s).` : "Nothing to send for the chosen identities.", "ok");
+  } catch (err) {
+    setMsg(`Sending failed: ${err.message}`, "err");
+  } finally {
+    $("sendOutboxBtn").disabled = false;
   }
 }
 
@@ -332,7 +421,7 @@ async function owaInspect() {
     if (accounts.length) {
       setMsg(`${withToken}/${accounts.length} account(s) have a live token. Auto-refreshes in the background.`, "ok");
     } else {
-      setMsg("No accounts yet — Add account (sign in) and keep the Outlook tab open.", "err");
+      setMsg("No accounts yet — click Add account (sign in).", "err");
     }
   } catch (err) {
     setMsg(`Status check failed: ${err.message}`, "err");
@@ -446,6 +535,8 @@ $("saveBtn").addEventListener("click", saveClicked);
 $("signInBtn").addEventListener("click", signIn);
 $("owaSignInBtn").addEventListener("click", owaSignIn);
 $("owaInspectBtn").addEventListener("click", owaInspect);
+$("enableSendBtn").addEventListener("click", enableSending);
+$("sendOutboxBtn").addEventListener("click", sendOutbox);
 $("testBtn").addEventListener("click", test);
 $("syncBtn").addEventListener("click", syncFull);
 $("syncContactsBtn").addEventListener("click", () => syncContacts());

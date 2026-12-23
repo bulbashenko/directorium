@@ -13,8 +13,10 @@ corporate/university tenants where other free tools fail.
 - **Contacts sync** — copy your Exchange *Contacts* folder into a normal,
   browsable Thunderbird address book.
 
-It's a free alternative to *Owl for Exchange* for the directory. (Email itself
-is handled natively by Thunderbird 145+, so Directorium doesn't do mail.)
+- **Sending mail without SMTP** — optional, for organizations that disabled SMTP.
+
+It's a free alternative to *Owl for Exchange* for the directory. (Reading email
+is handled by Thunderbird itself; Directorium can only take over *sending*.)
 
 ---
 
@@ -59,14 +61,15 @@ This mode works even when your organisation blocks third-party apps.
 3. Leave **OWA URL** as `https://outlook.office365.com`.
 4. Click **Add account (sign in)**. A tab opens to Microsoft webmail.
 5. Sign in with your normal account and password (and MFA if asked).
-6. **Wait for your mailbox to load, then leave that tab open.**
+6. **Wait for your mailbox to load.** The tab then closes by itself.
 7. Click **Refresh status** — your account should appear under **Accounts**
    with a live token, and a new address book named after your organization.
 
 That's it. Directorium now uses the same secure session your browser does.
 
 > **More than one mailbox?** Click **Add account (sign in)** again and sign in
-> with the other account. Each mailbox gets its own named address book. Use the
+> with the other account (if the first mailbox opens instead, switch accounts in
+> that tab; it stays open for this). Each mailbox gets its own named address book. Use the
 > **Rename** button to give a book a friendlier name (takes effect after a
 > Thunderbird restart), or **Remove** to drop an account.
 
@@ -110,15 +113,32 @@ Use **Office 365 — EWS device code** for tenants that allow it, or
   answer meetings in Outlook on the web; they show up in Thunderbird at the
   next sync. Recurring meetings appear as their individual occurrences.
 
+### Send mail when SMTP is disabled *(OWA web login mode)*
+1. The mailbox needs to be set up as an account in Thunderbird, since you write
+   from its identity. Its SMTP server setting is not used, so it needn't work.
+2. Options → **Sending mail** → **Enable sending…** and accept the permissions.
+   Directorium restarts itself and reopens its settings.
+3. Next to your address, choose **Exchange — &lt;your mailbox&gt;**.
+4. Write and send as usual.
+
+Good to know:
+- The message passes through the **Outbox** and leaves it once Exchange accepts
+  it. If sending fails you get a notification and the message **stays in the
+  Outbox**: click the notification, or Options → **Send messages waiting in
+  Outbox**, to retry. (Thunderbird's own *Send Unsent Messages* uses SMTP.)
+- Exchange saves the copy in **Sent Items**; Thunderbird doesn't add its own.
+- *Send Later* also sends right away for these addresses.
+- Exchange only lets you send from addresses your mailbox may use.
+
 ---
 
 ## 5. Keeping it working
 
-- In **OWA web login** mode, keep an Outlook web tab open occasionally — the
-  add-on refreshes its token silently in the background (about hourly) for as
-  long as your Microsoft session is valid (usually days).
-- If a search ever fails with an expired-session error, just click
-  **Add account (sign in)** again with that mailbox.
+- In **OWA web login** mode the add-on renews its token by itself, without
+  showing anything, for as long as your Microsoft session is valid (usually days).
+- When Microsoft asks you to sign in again, a normal sign-in tab opens. If you
+  close it, it isn't opened again until Thunderbird restarts; sign in later with
+  **Add account (sign in)**.
 
 ---
 
@@ -127,8 +147,9 @@ Use **Office 365 — EWS device code** for tenants that allow it, or
 | Symptom | Fix |
 |--------|-----|
 | **Contacts show as empty/grey cards** | Update to the latest version; reload the add-on. |
-| **"No OWA token yet"** | Click **Add account (sign in)** and leave the Outlook tab open; then **Refresh status**. |
+| **"No OWA token yet"** | Click **Add account (sign in)** and wait for the mailbox to load; then **Refresh status**. |
 | **Search returns an "expired" error** | Click **Add account (sign in)** again with that mailbox. |
+| **"ErrorSendAsDenied" when sending** | The From address isn't one your mailbox may send as — check the address chosen under **Sending mail**. |
 | **Renamed book still shows the old name** | Restart Thunderbird — address-book name changes apply on restart. |
 | **No "Calendar — &lt;org&gt;" calendar** | Make sure the account type is **OWA web login** and the account has a token (**Refresh status**), then click **Sync calendar**. |
 | **Validator error: "privileged manifest fields" / experiment_apis** | Expected — the calendar uses a Thunderbird *Experiment* API that the Firefox validator doesn't know. |
@@ -165,7 +186,8 @@ directory and a read-only calendar.
 
 **What about email?**
 Use Thunderbird's built-in Exchange support (Thunderbird 145+) to add your
-mailbox. Add-ons can't provide mail accounts.
+mailbox. Add-ons can't provide mail accounts. If only *sending* is blocked
+because SMTP is disabled, see *Send mail when SMTP is disabled*.
 
 **Calendar?**
 Yes, read-only, in OWA web login mode (see *See your Exchange calendar*).
