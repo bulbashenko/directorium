@@ -1,6 +1,6 @@
 # Privacy Policy — Directorium for Exchange
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-07_
 
 Directorium is a Thunderbird add-on that connects **directly** to your own
 Microsoft Exchange / Office 365 (or on-premise Exchange) server to provide the
@@ -32,25 +32,18 @@ Exchange / Microsoft 365 server and Microsoft's sign-in endpoints:
 - **Calendar events** (in OWA web login mode) are read from your server and
   cached in a local, read-only Thunderbird calendar on your device. Nothing is
   written back to your server.
-- **Messages you send** (only if you enable *Sending mail*, and only from the
-  addresses you choose): read from Thunderbird's local Outbox, sent to your
-  Microsoft 365 server, and removed from the Outbox once it accepted them.
-  Directorium does not read your other messages.
 
 ## Network connections
 Directorium communicates only with:
 - your Exchange / Microsoft 365 server (e.g. `outlook.office365.com`, or your
   organisation's server), and
 - Microsoft's sign-in endpoints (`login.microsoftonline.com`)
-for authentication, directory, contact and calendar lookups, and sending mail if
-you enabled it.
+for authentication and directory, contact and calendar lookups.
 
 ## Permissions
 Each requested permission is used solely to deliver the features above
 (directory provider, reusing your session token, opening the sign-in tab,
-background token refresh, OAuth). Access to compose windows, messages, accounts
-and notifications is optional: it is requested only when you enable *Sending
-mail*. The calendar uses a Thunderbird *Experiment*
+background token refresh, OAuth). The calendar uses a Thunderbird *Experiment*
 API (bundled, open source) because Thunderbird has no built-in calendar API for
 add-ons yet. Details are in the README and the source code.
 

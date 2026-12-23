@@ -71,114 +71,38 @@ async function reloadAccount(id) {
   return (await getAccounts()).find((a) => a.id === id) || null;
 }
 
-// Where a signed-in mailbox ends up. Being anywhere else (login.microsoftonline.com
-// or the organization's own sign-in page) means Microsoft wants the user.
-const OWA_HOSTS = ["outlook.office365.com", "outlook.office.com", "outlook.cloud.microsoft"];
-
-function isOnMailbox(url, owaUrl) {
-  try {
-    const { host } = new URL(url);
-    return OWA_HOSTS.includes(host) || host === new URL(owaUrl).host;
-  } catch {
-    return false;
-  }
-}
-
-/** Load a page out of sight. Falls back to an inactive tab if that's impossible. */
-async function openInBackground(url) {
-  try {
-    const id = await messenger.hiddenBrowser.open(url);
-    return {
-      getUrl: () => messenger.hiddenBrowser.getUrl(id),
-      close: () => messenger.hiddenBrowser.close(id),
-    };
-  } catch (err) {
-    console.warn("[Directorium] Hidden browser unavailable, using a tab:", err);
-    const { id } = await messenger.tabs.create({ url, active: false });
-    return {
-      getUrl: async () => (await messenger.tabs.get(id)).url,
-      close: () => messenger.tabs.remove(id),
-    };
-  }
-}
-
-/** Refreshes in progress, so parallel requests of one account share one. */
-const refreshing = new Map();
-
 /**
- * Silently refresh an account's token: load its mailbox out of sight, wait until
- * a newer token is captured from its traffic, then close it. Works without user
- * interaction while the Microsoft SSO session for that mailbox is still valid.
- * If Microsoft asks to sign in instead, a normal sign-in tab is opened.
+ * Silently refresh an account's token: open its mailbox in a background
+ * (inactive) tab, wait until a newer token is captured from its traffic, then
+ * close it. Works without user interaction while the Microsoft SSO session for
+ * that mailbox is still valid.
  *
- * Note: in a shared browser session the page loads whichever mailbox the cookies
- * resolve to; tokens are still routed to the correct account by anchor, so a
- * refresh may land on a different account than requested. The per-account token
- * stays correct either way.
- * @returns {Promise<{refreshed:boolean, account:object}>}
+ * Note: in a shared browser session the opened tab loads whichever mailbox the
+ * cookies resolve to; tokens are still routed to the correct account by anchor,
+ * so a refresh may land on a different account than requested. The per-account
+ * token stays correct either way.
+ * @returns {Promise<{ok:boolean, refreshed:boolean, account:object}>}
  */
-export function silentRefreshToken(account) {
-  let promise = refreshing.get(account.id);
-  if (!promise) {
-    promise = refreshOutOfSight(account).finally(() => refreshing.delete(account.id));
-    refreshing.set(account.id, promise);
-  }
-  return promise;
-}
-
-async function refreshOutOfSight(account) {
+export async function silentRefreshToken(account) {
   const before = account.token?.ts || 0;
   const owaUrl = await owaOriginFor(account);
-  const page = await openInBackground(`${owaUrl}/mail/`);
+  const tab = await browser.tabs.create({ url: `${owaUrl}/mail/`, active: false });
+  const tabId = tab.id;
   const deadline = Date.now() + 45_000;
-  // An SSO sign-in passes through the login page within seconds; staying there
-  // means it is waiting for the user.
-  let awaySince = null;
-  let signInNeeded = false;
   try {
-    while (Date.now() < deadline && !signInNeeded) {
+    while (Date.now() < deadline) {
       await sleep(1500);
       const fresh = await reloadAccount(account.id);
       if (fresh && (fresh.token?.ts || 0) > before) {
         console.debug(`[Directorium] Token silently refreshed for "${fresh.label}".`);
-        return { refreshed: true, account: fresh };
+        return { ok: true, refreshed: true, account: fresh };
       }
-      const url = await page.getUrl();
-      if (!/^https:/.test(url || "") || isOnMailbox(url, owaUrl)) awaySince = null;
-      else awaySince ??= Date.now();
-      signInNeeded = awaySince !== null && Date.now() - awaySince > 12_000;
     }
+    console.debug("[Directorium] Silent refresh got no token (SSO session likely expired).");
+    return { ok: false, refreshed: false, account };
   } finally {
-    await page.close().catch(() => {});
+    browser.tabs.remove(tabId).catch(() => {});
   }
-  console.debug(`[Directorium] Silent refresh got no token (sign-in needed: ${signInNeeded}).`);
-  if (signInNeeded) {
-    promptSignIn(account, owaUrl).catch((e) =>
-      console.warn("[Directorium] Sign-in was not completed:", e.message)
-    );
-  }
-  return { refreshed: false, account };
-}
-
-const PROMPTED_KEY = "signInPrompted";
-
-/**
- * Open the sign-in tab for an expired session, but only once per expired token:
- * a user who closes it must not get it back every hour.
- */
-async function promptSignIn(account, owaUrl) {
-  if (signingIn) return;
-  const prompted = (await messenger.storage.local.get(PROMPTED_KEY))[PROMPTED_KEY] || {};
-  const ts = account.token?.ts || 0;
-  if (prompted[account.id] === ts) return;
-  prompted[account.id] = ts;
-  await messenger.storage.local.set({ [PROMPTED_KEY]: prompted });
-  await signInTab(owaUrl, account.id);
-}
-
-/** At Thunderbird startup: allow asking again for sessions that are still expired. */
-export function resetSignInPrompts() {
-  return messenger.storage.local.remove(PROMPTED_KEY);
 }
 
 /** Refresh every account whose token is missing, old, or expiring soon. */
@@ -186,8 +110,6 @@ export async function maybeRefresh() {
   const cfg = await getConfig();
   if (cfg.authMode !== "owa") return;
   for (const account of await getAccounts()) {
-    // Its new tokens could be mistaken for the result of the user's sign-in.
-    if (signingIn) return;
     const tok = account.token;
     const ageMs = tok ? Date.now() - tok.ts : Infinity;
     const exp = tok ? parseExp(tok.auth) : null;
@@ -199,59 +121,47 @@ export async function maybeRefresh() {
 }
 
 /**
- * Interactive sign-in to ADD an account (or renew one): open webmail in a normal
- * tab and wait until a token is captured into a new or updated account.
- * @returns {Promise<{ok:boolean, account:object}>}
+ * Interactive sign-in to ADD an account: open webmail and KEEP THE TAB OPEN. We
+ * resolve as soon as a token is captured into a new or updated account.
+ * @returns {Promise<{ok:boolean, keepTabOpen:boolean, account:object}>}
  */
 export async function signInOwa() {
-  return signInTab(httpsOrigin((await getConfig()).owaUrl, "OWA URL"));
-}
+  const cfg = await getConfig();
+  const before = new Map(
+    (await getAccounts()).map((a) => [a.id, a.token?.ts || 0])
+  );
 
-/** Whether a sign-in tab is currently waiting for the user. */
-let signingIn = false;
+  const owaUrl = httpsOrigin(cfg.owaUrl, "OWA URL");
+  const tab = await browser.tabs.create({ url: `${owaUrl}/mail/`, active: true });
+  const tabId = tab.id;
+  const deadline = Date.now() + 300_000;
 
-/** @param {string} [accountId]  wait for this account only; default: any */
-async function signInTab(owaUrl, accountId) {
-  const before = new Map((await getAccounts()).map((a) => [a.id, a.token]));
-  signingIn = true;
-  try {
-    const { id: tabId } = await messenger.tabs.create({ url: `${owaUrl}/mail/`, active: true });
-    const deadline = Date.now() + 300_000;
+  while (Date.now() < deadline) {
+    await sleep(2000);
 
-    while (Date.now() < deadline) {
-      await sleep(2000);
-
-      const fresh = (await getAccounts()).find(
-        (a) =>
-          (!accountId || a.id === accountId) &&
-          (a.token?.ts || 0) > (before.get(a.id)?.ts || 0)
-      );
-      if (fresh) {
-        console.debug(`[Directorium] OWA sign-in captured account "${fresh.label}".`);
-        // The tab has done its job: tokens are renewed out of sight from now on.
-        // But if the browser was still signed in to a known account, no sign-in
-        // happened yet; leave the tab so the user can switch mailboxes in it.
-        const old = before.get(fresh.id);
-        const wasValid = old && (parseExp(old.auth) || 0) > Date.now();
-        if (!wasValid) await messenger.tabs.remove(tabId).catch(() => {});
-        return {
-          ok: true,
-          account: { id: fresh.id, label: fresh.label, anchor: fresh.anchor },
-        };
-      }
-
-      try {
-        await messenger.tabs.get(tabId);
-      } catch {
-        throw new Error("Sign-in tab was closed before a token could be captured.");
-      }
+    try {
+      await browser.tabs.get(tabId);
+    } catch {
+      throw new Error("Sign-in tab was closed before a token could be captured.");
     }
-    throw new Error(
-      "No OWA token was captured. Make sure you completed sign-in and the mailbox loaded."
+
+    const accounts = await getAccounts();
+    const fresh = accounts.find(
+      (a) => (a.token?.ts || 0) > (before.get(a.id) || 0)
     );
-  } finally {
-    signingIn = false;
+    if (fresh && fresh.token?.ts >= Date.now() - 300_000) {
+      console.debug(`[Directorium] OWA sign-in captured account "${fresh.label}".`);
+      // Leave the tab open so the page keeps the token fresh.
+      return {
+        ok: true,
+        keepTabOpen: true,
+        account: { id: fresh.id, label: fresh.label, anchor: fresh.anchor },
+      };
+    }
   }
+  throw new Error(
+    "No OWA token was captured. Make sure you completed sign-in and the mailbox loaded."
+  );
 }
 
 /**
@@ -345,7 +255,7 @@ export async function owaServiceCall(account, action, body, what = action, allow
   const tok = account.token;
   if (!tok?.auth) {
     throw new Error(
-      `No token for "${account.label}" yet. Sign in (OWA), then retry.`
+      `No token for "${account.label}" yet. Sign in (OWA) and keep the Outlook tab open, then retry.`
     );
   }
   // The Bearer token goes in the Authorization header: https only.
@@ -377,7 +287,7 @@ export async function owaServiceCall(account, action, body, what = action, allow
         return owaServiceCall(r.account, action, body, what, false);
       }
     }
-    throw new Error(`OWA token for "${account.label}" expired and could not be renewed — sign in again, then retry.`);
+    throw new Error(`OWA token for "${account.label}" expired and silent refresh failed — Sign in (OWA) again.`);
   }
   if (!resp.ok) {
     const err = new Error(`OWA HTTP ${resp.status}: ${text.slice(0, 300)}`);
