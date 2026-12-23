@@ -32,6 +32,9 @@ device-code and third-party EWS OAuth apps (where most free tools fail).
 - **Calendar (read-only)** — each account's Exchange calendar appears in
   Thunderbird as "Calendar — &lt;your org&gt;" (30 days back, 180 ahead,
   refreshed every 15 minutes). OWA web login mode.
+- **Sending mail without SMTP** *(optional)* — for tenants where SMTP is
+  disabled: messages written in Thunderbird go out through the same Outlook on
+  the web channel. OWA web login mode.
 - **Three ways to connect:**
   - **OWA web login** *(recommended for Office 365, works like Owl)* — sign in
     to webmail once; Directorium reuses the first-party token your Outlook tab
@@ -41,7 +44,8 @@ device-code and third-party EWS OAuth apps (where most free tools fail).
   - **Basic auth** — for on-premise Exchange. *NTLM (Windows domain login) is
     available as an experimental mode.*
 - **Background token auto-refresh** — once signed in (OWA mode), the token is
-  refreshed silently; you rarely need to sign in again.
+  refreshed out of sight; a sign-in tab opens only when Microsoft asks you to
+  sign in again.
 
 ## Install
 
@@ -64,8 +68,8 @@ A packaged (unsigned) `.xpi` is also attached to each
 ## Configure (Office 365, locked tenant — the Owl-style path)
 
 1. Account type → **OWA web login**.
-2. Click **Add account (sign in)**, complete the normal Microsoft login, wait
-   for the mailbox to load, and **leave that Outlook tab open**.
+2. Click **Add account (sign in)**, complete the normal Microsoft login and
+   wait for the mailbox to load. The tab then closes by itself.
 3. **Refresh status** should show the account with a live token.
 4. Search the address book named after your organization, and/or click
    **Sync contacts**. To add another mailbox, click **Add account (sign in)** again.
@@ -83,6 +87,7 @@ Directorium calls Outlook's own people API (/owa/service.svc FindPeople)
         │
         ├──► GAL search   → addressBooks.provider results (vCard)
         ├──► Contacts sync → a real local address book
+        ├──► Sending mail  → CreateItem with the MIME Thunderbird built (optional)
         └──► Calendar      → FindItem CalendarView → read-only calendar
                              (bundled Thunderbird calendar Experiment API)
 ```
@@ -98,8 +103,10 @@ machine. See [src/owa/owaClient.js](src/owa/owaClient.js).
 | `src/auth/` | OAuth device-code and interactive (PKCE) flows |
 | `src/contacts/` | EWS/persona → vCard mapping, personal contacts sync |
 | `src/calendar/` | OWA CalendarView → iCalendar, read-only calendar sync |
+| `src/mail/` | Sending through OWA instead of SMTP (Outbox → `CreateItem`) |
 | `experiments/calendar/` | Thunderbird calendar Experiment API, vendored unchanged from [thunderbird/webext-experiments](https://github.com/thunderbird/webext-experiments/tree/main/calendar) |
 | `experiments/ntlm/` | Hands an NTLM domain login to Thunderbird's network stack (experimental) |
+| `experiments/hiddenBrowser/` | Loads the mailbox out of sight to renew the token (Thunderbird can't hide tabs) |
 | `src/options/` | Settings + diagnostics UI |
 
 ## Roadmap
@@ -110,8 +117,8 @@ machine. See [src/owa/owaClient.js](src/owa/owaClient.js).
 - [x] **Calendar**, read-only (via a Thunderbird Experiment API + calendar provider)
 - [ ] Two-way calendar (create/edit events, answer invitations)
 
-> Mail is intentionally out of scope — Thunderbird 145+ does Exchange email
-> natively. A WebExtension can't provide a mail account anyway.
+> *Reading* mail is out of scope — Thunderbird 145+ does Exchange email
+> natively, and a WebExtension can't provide a mail account anyway.
 
 ## Security
 
