@@ -49,8 +49,11 @@ test('branchSlug caps length at 60', () => {
   assert.equal(branchSlug('x'.repeat(100)).length, 60);
 });
 
-test('branchSlug refuses names that leave nothing', () => {
-  assert.throws(() => branchSlug('refs/heads/@@@'), /empty slug/);
+test('branchSlug falls back to a stable hash for names with no ASCII letters', () => {
+  const a = branchSlug('тест/фикс');
+  assert.match(a, /^b-[0-9a-f]{8}$/);
+  assert.equal(branchSlug('refs/heads/тест/фикс'), a);
+  assert.notEqual(branchSlug('фича'), a);
 });
 
 const base = {
@@ -110,4 +113,15 @@ test('releaseNotes lists only error findings', () => {
 test('releaseNotes counts warnings on a clean lint', () => {
   const notes = releaseNotes({ ...base, lintExit: 0, report: { summary: { error: 0, warning: 2 }, findings: [] } });
   assert.match(notes, /✅ Thunderbird webext-linter: no errors \(2 warnings\)/);
+});
+
+test('releaseNotes flags held findings even when the linter exits 0', () => {
+  const report = {
+    summary: { error: 0, hold: 1, warning: 0 },
+    findings: [{ ruleId: 'needs-review', severity: 'hold', file: 'src/x.js', loc: null, hint: 'remote code' }],
+  };
+  const notes = releaseNotes({ ...base, lintExit: 0, report });
+  assert.doesNotMatch(notes, /✅/);
+  assert.match(notes, /⏸ addons\.thunderbird\.net review would be put on hold: 1 finding\(s\) from Thunderbird webext-linter\./);
+  assert.ok(notes.includes('- `needs-review` — src/x.js — remote code'));
 });

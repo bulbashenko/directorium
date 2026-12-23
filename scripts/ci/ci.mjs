@@ -2,6 +2,7 @@
 // pre-release notes. No dependencies; tested by ci.test.mjs (npm test).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 
 export function buildVersion(base, run) {
   if (!/^\d+(\.\d+){0,3}$/.test(base)) {
@@ -24,15 +25,16 @@ export function setManifestVersion(text, version) {
 }
 
 export function branchSlug(ref) {
-  const slug = ref
-    .replace(/^refs\/heads\//, '')
+  const name = ref.replace(/^refs\/heads\//, '');
+  const slug = name
     .toLowerCase()
     .replace(/\.{2,}/g, '-')
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/-{2,}/g, '-')
     .slice(0, 60)
     .replace(/^[-.]+|[-.]+$/g, '');
-  if (!slug) throw new Error(`empty slug for ref: ${ref}`);
+  // Names with no ASCII letters or digits (e.g. Cyrillic) get a stable hash.
+  if (!slug) return `b-${createHash('sha1').update(name).digest('hex').slice(0, 8)}`;
   return slug;
 }
 
@@ -44,12 +46,14 @@ function findingLine(f) {
 }
 
 export function releaseNotes({ report, lintExit, branch, sha, version, runUrl }) {
-  const { error = 0, warning = 0 } = report.summary ?? {};
+  const { error = 0, hold = 0, warning = 0 } = report.summary ?? {};
+  const listOf = (severity) => (report.findings ?? [])
+    .filter((f) => f.severity === severity).map(findingLine).join('\n');
   let verdict;
   if (lintExit === 1) {
-    const errors = (report.findings ?? []).filter((f) => f.severity === 'error');
-    verdict = `⚠ Will not pass addons.thunderbird.net review: ${error} error(s) from Thunderbird webext-linter.\n\n`
-      + errors.map(findingLine).join('\n');
+    verdict = `⚠ Will not pass addons.thunderbird.net review: ${error} error(s) from Thunderbird webext-linter.\n\n${listOf('error')}`;
+  } else if (hold > 0) {
+    verdict = `⏸ addons.thunderbird.net review would be put on hold: ${hold} finding(s) from Thunderbird webext-linter.\n\n${listOf('hold')}`;
   } else {
     verdict = `✅ Thunderbird webext-linter: no errors${warning > 0 ? ` (${warning} warnings)` : ''}`;
   }
