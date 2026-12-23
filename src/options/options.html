@@ -81,6 +81,17 @@
           <b>Rename changes apply after restarting Thunderbird.</b>
         </p>
         <div id="accountList" class="account-list"></div>
+
+        <h3 style="margin:18px 0 6px">Sending mail</h3>
+        <p style="color:var(--muted);font-size:13px">
+          Send through Exchange instead of SMTP — for organizations where SMTP is
+          disabled. Choose which Thunderbird identities use it; write and send
+          as usual. The copy in Sent is saved by Exchange. Sending needs extra
+          permissions, requested only when you enable it.
+        </p>
+        <button id="enableSendBtn" type="button" class="hidden">Enable sending…</button>
+        <div id="sendRoutes"></div>
+        <button id="sendOutboxBtn" type="button" class="hidden">Send messages waiting in Outbox</button>
         <pre id="owaCookieDump" class="hidden" style="margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:11px;white-space:pre-wrap;word-break:break-all;"></pre>
       </section>
 

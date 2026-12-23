@@ -5,6 +5,7 @@ import { signInOwa, captureAuthHeader, tokenStatus, maybeRefresh } from "./owa/o
 import { contactToVCard } from "./contacts/vcard.js";
 import { syncPersonalContacts } from "./contacts/sync.js";
 import { reconcileCalendars, syncCalendars, syncCalendarById } from "./calendar/sync.js";
+import { registerMailSending, sendOutbox } from "./mail/send.js";
 import * as ews from "./ews/ewsClient.js";
 import * as owa from "./owa/owaClient.js";
 import {
@@ -204,11 +205,34 @@ async function reconcileAll() {
 }
 
 // ---------------------------------------------------------------------------
+// Sending mail through Exchange (optional) — see mail/send.js
+// ---------------------------------------------------------------------------
+// Registered at the top level so it wakes a suspended background. Does nothing
+// until the user grants the optional permissions in the settings.
+
+registerMailSending();
+
+/** Reload the add-on after permissions were granted, then show the settings again. */
+async function restartForPermissions(settingsTabId) {
+  await messenger.storage.local.set({ reopenSettings: true });
+  // Thunderbird leaves the old settings tab open, but dead, across a reload.
+  if (settingsTabId != null) await messenger.tabs.remove(settingsTabId).catch(() => {});
+  messenger.runtime.reload();
+}
+
+async function reopenSettings() {
+  if (!(await messenger.storage.local.get("reopenSettings")).reopenSettings) return;
+  await messenger.storage.local.remove("reopenSettings");
+  await messenger.runtime.openOptionsPage();
+}
+
+// ---------------------------------------------------------------------------
 // One-time async startup: migrate the legacy single token, repair accounts from
 // older versions (duplicates, "Exchange GAL" names), reconcile providers against
 // storage, then do an initial refresh check.
 // ---------------------------------------------------------------------------
 (async () => {
+  reopenSettings().catch((e) => console.warn("[Directorium] reopen settings failed:", e));
   try {
     await migrateLegacyToken();
     await normalizeAccounts();
@@ -303,6 +327,12 @@ async function handleMessage(msg) {
     case "syncCalendar":
       if (!calendarApi) throw new Error("Calendar support is not available in this Thunderbird.");
       return syncCalendars(msg.accountId);
+
+    case "restartForPermissions":
+      return restartForPermissions(msg.tabId);
+
+    case "sendOutbox":
+      return sendOutbox();
 
     default:
       throw new Error(`Unknown message type: ${msg?.type}`);

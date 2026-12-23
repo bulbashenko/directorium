@@ -160,6 +160,15 @@ button:disabled { opacity: 0.5; cursor: default; }
   overflow-y: auto;
 }
 
+.send-route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.send-route > span { flex: 1; margin: 0; word-break: break-all; }
+.send-route > select { flex: 1; }
+
 /* OWA accounts list */
 .account-list {
   display: flex;
