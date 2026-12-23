@@ -39,14 +39,17 @@ show up front whether it would pass review on addons.thunderbird.net (ATN).
 
 One workflow, `.github/workflows/ci.yml`.
 
-**Job `lint`** — on every `push` and `pull_request`, `permissions: contents: read`.
+**Job `build`** — on every `push` and on `pull_request` from forks (own-repo
+PRs are already covered by the push run), `permissions: contents: read`.
 `npm ci`, set the build version, `npm run pack`, run webext-linter on the built
-`.xpi` with `--report-format json`. Exit 1 (errors) marks the check red but the
-job still uploads the `.xpi` and the report as a workflow artifact for the
-release job. Exit 2 (tool failure) fails hard.
+`.xpi` with `--report-format json`. Exit 2 (tool failure) fails the job; exit 0
+or 1 is recorded as an output and the `.xpi`, report and release notes are
+uploaded as a workflow artifact.
 
-**Job `prerelease`** — `needs: lint`, runs even if lint found errors (but not if
-the tool failed), only when:
+**Job `lint`** — `needs: build`; fails (red check) when the linter found errors.
+
+**Job `prerelease`** — `needs: build`, so it runs whether or not the linter
+found errors (but not if the tool failed), only when:
 
 - push to a branch matching `test/**` or `beta/**`, or
 - the head commit message contains `[prerelease]`, or
@@ -67,9 +70,11 @@ exist.
 **Version**: the build's manifest version becomes `<manifest version>.<run_number>`
 (e.g. `0.4.2.7`), edited in the runner only, never committed.
 
-**Packaging**: `npm run pack` excludes `.gitignore`, `package.json`,
-`package-lock.json`, `docs/`, `.github/` (the linter warned that `.gitignore`
-ends up in the `.xpi`).
+**Packaging**: `npm run pack` excludes `package.json`, `package-lock.json`,
+`docs/` and `scripts/` (repo tooling, not add-on code). Hidden files such as
+`.gitignore` and `.github/` are already excluded by web-ext; the `unused-files`
+warning about `.gitignore` appears only when the linter is run on the source
+folder, the built `.xpi` of `master` lints clean (0 findings).
 
 **Hygiene**: concurrency group per ref with cancel-in-progress; third-party
 actions pinned by SHA; linter version pinned in `devDependencies` + lockfile.
