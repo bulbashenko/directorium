@@ -14,7 +14,7 @@ import * as owa from "./owa/owaClient.js";
 async function firstOwaAccount() {
   const accounts = await getAccounts();
   if (!accounts.length) {
-    throw new Error("No OWA account yet — click Sign in (OWA) and keep the Outlook tab open.");
+    throw new Error("No OWA account yet — click Sign in (OWA).");
   }
   return accounts[0];
 }

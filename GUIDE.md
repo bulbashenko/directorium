@@ -61,14 +61,15 @@ This mode works even when your organisation blocks third-party apps.
 3. Leave **OWA URL** as `https://outlook.office365.com`.
 4. Click **Add account (sign in)**. A tab opens to Microsoft webmail.
 5. Sign in with your normal account and password (and MFA if asked).
-6. **Wait for your mailbox to load, then leave that tab open.**
+6. **Wait for your mailbox to load.** The tab then closes by itself.
 7. Click **Refresh status** — your account should appear under **Accounts**
    with a live token, and a new address book named after your organization.
 
 That's it. Directorium now uses the same secure session your browser does.
 
 > **More than one mailbox?** Click **Add account (sign in)** again and sign in
-> with the other account. Each mailbox gets its own named address book. Use the
+> with the other account (if the first mailbox opens instead, switch accounts in
+> that tab; it stays open for this). Each mailbox gets its own named address book. Use the
 > **Rename** button to give a book a friendlier name (takes effect after a
 > Thunderbird restart), or **Remove** to drop an account.
 
@@ -133,11 +134,11 @@ Good to know:
 
 ## 5. Keeping it working
 
-- In **OWA web login** mode, keep an Outlook web tab open occasionally — the
-  add-on refreshes its token silently in the background (about hourly) for as
-  long as your Microsoft session is valid (usually days).
-- If a search ever fails with an expired-session error, just click
-  **Add account (sign in)** again with that mailbox.
+- In **OWA web login** mode the add-on renews its token by itself, without
+  showing anything, for as long as your Microsoft session is valid (usually days).
+- When Microsoft asks you to sign in again, a normal sign-in tab opens. If you
+  close it, it isn't opened again until Thunderbird restarts; sign in later with
+  **Add account (sign in)**.
 
 ---
 
@@ -146,7 +147,7 @@ Good to know:
 | Symptom | Fix |
 |--------|-----|
 | **Contacts show as empty/grey cards** | Update to the latest version; reload the add-on. |
-| **"No OWA token yet"** | Click **Add account (sign in)** and leave the Outlook tab open; then **Refresh status**. |
+| **"No OWA token yet"** | Click **Add account (sign in)** and wait for the mailbox to load; then **Refresh status**. |
 | **Search returns an "expired" error** | Click **Add account (sign in)** again with that mailbox. |
 | **"ErrorSendAsDenied" when sending** | The From address isn't one your mailbox may send as — check the address chosen under **Sending mail**. |
 | **Renamed book still shows the old name** | Restart Thunderbird — address-book name changes apply on restart. |

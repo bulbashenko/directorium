@@ -1,7 +1,7 @@
 import { searchGal, enumerateGal, testConnection } from "./gal.js";
 import { startDeviceCode, pollForToken } from "./auth/oauth.js";
 import { signInInteractive, getRedirectUrl } from "./auth/authcode.js";
-import { signInOwa, captureAuthHeader, tokenStatus, maybeRefresh } from "./owa/owaClient.js";
+import { signInOwa, captureAuthHeader, tokenStatus, maybeRefresh, resetSignInPrompts } from "./owa/owaClient.js";
 import { contactToVCard } from "./contacts/vcard.js";
 import { syncPersonalContacts } from "./contacts/sync.js";
 import { reconcileCalendars, syncCalendars, syncCalendarById } from "./calendar/sync.js";
@@ -113,6 +113,7 @@ for (const book of readBooksMirror()) registerProvider(book);
 // creates the books; the startup task below reconciles them and refreshes tokens.
 messenger.runtime.onStartup.addListener(() => {
   console.debug("[Directorium] Thunderbird started; address books registered.");
+  resetSignInPrompts().catch(() => {});
 });
 
 // ---------------------------------------------------------------------------
@@ -149,8 +150,8 @@ messenger.webRequest.onSendHeaders.addListener(
   ["requestHeaders"]
 );
 
-// Keep OWA tokens fresh in the background: a periodic alarm silently reloads
-// each mailbox in a background tab to capture a new token before the old one
+// Keep OWA tokens fresh in the background: a periodic alarm silently loads
+// each mailbox out of sight to capture a new token before the old one
 // expires.
 messenger.alarms.create("owaRefresh", { periodInMinutes: 60 });
 messenger.alarms.onAlarm.addListener((alarm) => {

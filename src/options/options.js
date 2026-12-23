@@ -421,7 +421,7 @@ async function owaInspect() {
     if (accounts.length) {
       setMsg(`${withToken}/${accounts.length} account(s) have a live token. Auto-refreshes in the background.`, "ok");
     } else {
-      setMsg("No accounts yet — Add account (sign in) and keep the Outlook tab open.", "err");
+      setMsg("No accounts yet — click Add account (sign in).", "err");
     }
   } catch (err) {
     setMsg(`Status check failed: ${err.message}`, "err");
